@@ -1,0 +1,13 @@
+{
+ "schema": "chutes-tdx-measure.vendor-pins.v1",
+ "files": {
+  "gcp_prediction.py": {
+   "sha256": "86b8549a9edf8836843df6aad4336e90e8419ced6970458b47d08bc0751c8299",
+   "source": "Chutes' model of a GCP confidential VM's measurements, from Chutes' GCP guest image tools (gcp_prediction.py), not published elsewhere"
+  },
+  "owner_vm_firmware.py": {
+   "sha256": "9e940fc47a528e6d84b97fc7f7aea18c06604fb4bf6c32c3837912ae1b9b8ed5",
+   "source": "the Chutes client vms.chutes.ai provides: chutes/entrypoint/owner_vm_firmware.py, without firmware_dir, _publish and refresh, which need the rest of that client, and without the parts chutes-attest publishes (gce_endorsement.py, and gce_firmware.py's derive_cfv_sha384 and evaluate_rtmr0_template), which it imports from chutes-attest"
+  }
+ }
+}
