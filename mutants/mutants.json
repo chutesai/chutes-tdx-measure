@@ -1,6 +1,6 @@
 {
  "repository": "chutesai/chutes-tdx-measure",
- "group": "chutes-tdx-measure's checks: the measurement document (chutes-tdx-gate spec/SPEC.md section 4.2), verify-quote, capture and predict",
+ "group": "chutes-tdx-measure's checks: the measurement document (chutes-vm-endpoint-gate spec/SPEC.md section 4.2), verify-quote, capture and predict",
  "mutants": [
   {
    "id": "document-size-bound",
