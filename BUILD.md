@@ -54,7 +54,7 @@ make mutants    # every mutant in mutants/mutants.json must fail the tests
 `spec/vectors/` holds the cases this tool is tested against: `measurements.json` (16 document cases,
 17 match cases, 4 key proofs), `rtmr0_template.json`, `quote.json` and `reportdata.json`.
 `reportdata.json` has the same cases as `spec/vectors/reportdata.json` in
-[chutesai/chutes-tdx-gate](https://github.com/chutesai/chutes-tdx-gate), and the Chutes gateway's
+[chutesai/chutes-vm-endpoint-gate](https://github.com/chutesai/chutes-vm-endpoint-gate), and the Chutes gateway's
 checks are tested against the cases of `measurements.json`, `rtmr0_template.json` and
 `reportdata.json`.
 
