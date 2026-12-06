@@ -19,7 +19,7 @@ reaches the VM. The repository holds two tools:
 - `verify-quote` runs the gateway's checks, in the gateway's order (see [verify-quote](#verify-quote)).
   A key service can run it before it releases a key.
 - `verify-document` is steps 1 to 5 of the document verification in
-  [chutes-tdx-gate `spec/SPEC.md`](https://github.com/chutesai/chutes-tdx-gate/blob/main/spec/SPEC.md),
+  [chutes-vm-endpoint-gate `spec/SPEC.md`](https://github.com/chutesai/chutes-vm-endpoint-gate/blob/main/spec/SPEC.md),
   section 4.2.
 - `capture` reports registers only from a quote that Intel DCAP verifies, whose REPORTDATA carries
   your nonce and whose event log (CCEL) replays to RTMR0 to RTMR3.
@@ -53,7 +53,7 @@ its sha256, so the command above installs it hash-checked. [BUILD.md](BUILD.md) 
 ## Usage
 
 Make a measurement key, then predict, write and sign the document for an archive (for example one
-built from [chutesai/chutes-tdx-image](https://github.com/chutesai/chutes-tdx-image)):
+built from [chutesai/chutes-vm-endpoint-image](https://github.com/chutesai/chutes-vm-endpoint-image)):
 
 ```sh
 chutes-tdx-measure key create --out key.pem    # prints the public key and its fingerprint
@@ -112,7 +112,7 @@ differs by machine type. For each machine type the file holds the RTMR0 template
 boot's event log, which the firmware-following entry uses, and one entry per build, oldest first:
 the build (`uefi_sha384`), its CFV, MRTD and RTMR0, and `captured_at`.
 
-- **Captured**: test boots of chutes-tdx-image's `capture` variant on that machine type ran the
+- **Captured**: test boots of chutes-vm-endpoint-image's `capture` variant on that machine type ran the
   build and measured that MRTD and RTMR0. `captured_at` is the newest one's time.
 - **From the binary** (`captured_at` null): the MRTD and the CFV are computed from Google's binary
   of the build, which Google publishes beside its endorsement, and the MRTD is the one the
