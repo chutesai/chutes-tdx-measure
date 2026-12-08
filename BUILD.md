@@ -51,7 +51,7 @@ make vectors    # spec/vectors against SHA256SUMS
 make mutants    # every mutant in mutants/mutants.json must fail the tests
 ```
 
-`spec/vectors/` holds the cases this tool is tested against: `measurements.json` (16 document cases,
+`spec/vectors/` holds the cases this tool is tested against: `measurements.json` (17 document cases,
 17 match cases, 4 key proofs), `rtmr0_template.json`, `quote.json` and `reportdata.json`.
 `reportdata.json` has the same cases as `spec/vectors/reportdata.json` in
 [chutesai/chutes-vm-endpoint-gate](https://github.com/chutesai/chutes-vm-endpoint-gate), and the Chutes gateway's

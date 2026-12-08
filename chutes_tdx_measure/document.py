@@ -18,6 +18,9 @@ PROOF_PREFIX = b"chutes-tdx-measurement-key-proof-v1\x00"
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _HEX96 = re.compile(r"[0-9a-f]{96}")
 _MACHINE_TYPE = re.compile(r"[a-z][a-z0-9-]{0,62}")
+# An all-zero RTMR2: nothing the boot loader measured reached it (systemd-stub 255, say), so it
+# covers no command line or file the boot loader took. Never signable.
+ZERO_RTMR = "0" * 96
 EXACT_KEYS = frozenset({"machine_type", "mrtd", "rtmr0", "rtmr1", "rtmr2", "rtmr3"})
 FOLLOW_KEYS = frozenset({"machine_type", "mrtd", "rtmr0_template", "rtmr1", "rtmr2", "rtmr3"})
 
@@ -166,6 +169,9 @@ def parse_unsigned(raw: bytes) -> list:
             raise DocumentRefused("document_invalid", "an entry's machine_type")
         if not _hex(entry.get("rtmr1"), _HEX96) or not _hex(entry.get("rtmr2"), _HEX96):
             raise DocumentRefused("document_invalid", "an entry's rtmr1 or rtmr2")
+        if entry["rtmr2"] == ZERO_RTMR:
+            raise DocumentRefused("document_invalid", "an entry's rtmr2 is all zero: no boot loader measurement "
+                                  "reached it (systemd-stub 257 or later measures into RTMR2)")
         if "rtmr3" not in entry or (entry["rtmr3"] is not None and not _hex(entry["rtmr3"], _HEX96)):
             raise DocumentRefused("document_invalid", "rtmr3 is always present: null or 96 hex")
         keys = set(entry)

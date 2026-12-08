@@ -97,6 +97,9 @@ def cmd_capture(args):
 
 def cmd_write(args):
     entries = json.loads(_read(args.entries))
+    if isinstance(entries, dict) and entries.get("signable") is False:
+        raise predict.PredictionError(f"this prediction is not signable; nothing was written. "
+                                      f"{entries.get('not_signable', '')}".strip())
     if isinstance(entries, dict) and "entries" in entries:
         entries = entries["entries"]  # a predict output
     raw = document.write_document(args.image_sha256, entries)

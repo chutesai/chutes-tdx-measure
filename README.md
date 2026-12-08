@@ -29,8 +29,13 @@ Limits:
 - A capture shows what one genuine TD measured, not that the TD booted your image. Sign only the
   values `predict` gives for your own archive; use a capture to confirm them.
 - `predict --archive` models one layout: a unified kernel image (UKI) booted directly as
-  `\EFI\BOOT\BOOTX64.EFI`, Secure Boot off, systemd-stub 255 or 257 and later. Other stub versions
+  `\EFI\BOOT\BOOTX64.EFI`, Secure Boot off, systemd-stub 257 and later. Other stub versions
   are refused. `predict --inputs` models shim and GRUB from a manifest.
+- systemd-stub 255 (Ubuntu 24.04's) measures into the vTPM only, so its RTMR2 stays all zero and a
+  command line from a boot entry, or a file the stub reads from the ESP, reaches no TDX register.
+  `predict` reports such a UKI as not signable (`"signable": false`, with the reason in
+  `not_signable`) and gives no entries. `write` refuses an entry whose RTMR2 is all zero, and
+  `verify-document` and `verify-quote` treat a document with one as invalid (`document_invalid`).
 - MRTD and RTMR0 come from the platform data for the machine type (see
   [Platform data](#platform-data)), not from your archive.
 
@@ -145,7 +150,7 @@ exact values for the firmware build that VM ran.
 | `predict --archive disk.tar.gz --platform-data PD --machine-type T` | RTMR1 and RTMR2 from the archive, MRTD and RTMR0 from the platform data, and the entries ready for `write`: an exact entry for each firmware build the platform data lists and the firmware-following entry. `measured_inputs` lists what each register covers; `not_measured` lists every boot input no register covers and how the image template handles it. |
 | `predict --inputs MANIFEST --platform-data PD --machine-type T` | The same for shim and GRUB layouts, from a `chutes.gcp-prediction-inputs.v1` manifest. |
 | `capture --quote Q --ccel C --nonce N`, or `capture --serial-line FILE --nonce N` | A test boot's registers and the RTMR0 template its event log implies. The quote is verified with Intel DCAP against Intel's own collateral service, its REPORTDATA must carry the nonce, and the CCEL must replay to RTMR0 to RTMR3. `--unverified` skips the quote verification and the nonce (no network) and says so in its output. |
-| `write --image-sha256 H --entries E -o m.json` | The document, written as `json.dumps(indent=2)` and a newline. `E` is a JSON list of entries or a `predict` output. Any bytes that verify are valid; these are the bytes you sign. |
+| `write --image-sha256 H --entries E -o m.json` | The document, written as `json.dumps(indent=2)` and a newline. `E` is a JSON list of entries or a `predict` output. Any bytes that verify are valid; these are the bytes you sign. It refuses a `predict` output marked not signable and an entry whose RTMR2 is all zero. |
 | `sign --key key.pem m.json -o m.json.sig` | `B64` of the 64-byte Ed25519 signature over the exact bytes, no newline. |
 | `verify-document --public-key K --image-sha256 H m.json m.json.sig` | Steps 1 to 5 of the document verification. |
 | `verify-quote …` | The gateway's checks against a quote (below); `--json` prints the rows. |
@@ -179,7 +184,7 @@ The rows run in this order. `measurements` runs only when `quote` and `binding` 
 | `binding` | A v4 TDX quote whose REPORTDATA is `SHA-512("chutes-tdx-endpoint-attest-v1" ‖ 0x00 ‖ nonce ‖ public key)` (`--nonce`, `--public-key-file`), or the value a key service gives (`--report-data`) | `endpoint_vm_binding_mismatch` |
 | `platform` | The project the VM names (`--gce-project`) is in the pin: `--allowed-project` (repeatable), `--platform`'s list, or both when both are given. One of them is required, since the VM's own claim is never its pin. The zone's region and the machine type must be allowed. | `endpoint_vm_platform_mismatch` |
 | `measurements` | Every document under your key for this image; the MRTD admitted (a Google-endorsed, RAM-independent build at or above the floor, not denied, its CFV taken from Google's binary); a matching entry | `endpoint_vm_measurements_unsigned`, `endpoint_vm_firmware_refused`, `endpoint_vm_measurements_unmatched` |
-| `provider_root` | MRCONFIGID and MROWNERCONFIG are zero; MR_OWNER is the PZID of the instance you name; Google's registry lists the quote's host in that zone's region | `endpoint_vm_provider_refused` |
+| `provider_root` | MRCONFIGID and MROWNERCONFIG are zero; MR_OWNER is the PZID of the instance you name; Google's registry lists the quote's host in that zone's region. Google's host VMM sets MR_OWNER, so the instance's identity rests on Google's VMM: the quote proves the TD's measurements, and Google vouches for which instance it is | `endpoint_vm_provider_refused` |
 
 A row that reaches no verdict is `incomplete`, with `endpoint_check_incomplete`. A verdict without
 the TD's attributes is refused, since it cannot show that debug is off. With both `--floor` and

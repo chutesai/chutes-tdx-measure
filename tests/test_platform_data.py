@@ -9,7 +9,7 @@ import pytest
 
 from chutes_tdx_measure import cli, match, platform
 from chutes_tdx_measure.vendor import owner_vm_firmware as fw
-from test_predict import UKI, make_disk, make_fat16
+from test_predict import UKI_259, make_disk, make_fat16
 
 SHIPPED = Path(__file__).resolve().parents[1] / "platform-data" / "gcp-tdx.json"
 
@@ -75,7 +75,7 @@ def test_every_build_s_rtmr0_is_the_template_folded_at_its_cfv(machine_type):
 @pytest.fixture(scope="module")
 def disk(tmp_path_factory):
     path = tmp_path_factory.mktemp("disk") / "disk.raw"
-    path.write_bytes(make_disk(make_fat16({"EFI/BOOT/BOOTX64.EFI": UKI})))
+    path.write_bytes(make_disk(make_fat16({"EFI/BOOT/BOOTX64.EFI": UKI_259})))
     return path
 
 

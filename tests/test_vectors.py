@@ -1,4 +1,4 @@
-"""The test vectors (spec/vectors): measurements.json (16 document cases, 17 match cases, 4 key
+"""The test vectors (spec/vectors): measurements.json (17 document cases, 17 match cases, 4 key
 proofs), rtmr0_template.json, quote.json and reportdata.json, through this package."""
 
 import base64
@@ -33,7 +33,7 @@ KEYS = {name: base64.b64decode(k["public_key_b64"]) for name, k in M["keys"].ite
 
 @pytest.mark.parametrize("case", M["document_cases"], ids=[c["name"] for c in M["document_cases"]])
 def test_document_cases(case):
-    assert len(M["document_cases"]) == 16
+    assert len(M["document_cases"]) == 17
     raw = base64.b64decode(case["document_b64"])
     assert hashlib.sha256(raw).hexdigest() == case["document_sha256"]
     try:
