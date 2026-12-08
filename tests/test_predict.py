@@ -2,6 +2,7 @@
 .cmdline and .sdmagic), in raw form and in GCE's archive form (GNU tar --format=oldgnu -S)."""
 
 import hashlib
+import json
 import shutil
 import struct
 import subprocess
@@ -118,6 +119,9 @@ KERNEL = make_pe({".text": b"\x90" * 3000, ".data": b"kernel data"})
 UKI = make_pe({".text": b"stub" * 100, ".sdmagic": b"#### LoaderInfo: systemd-stub 255.4-1ubuntu8 ####\0",
                ".osrel": b"ID=ubuntu\n", ".cmdline": b"roothash=" + b"ab" * 32 + b" console=ttyS0\0",
                ".linux": KERNEL, ".initrd": b"initrd" * 50})
+UKI_259 = make_pe({".text": b"stub" * 100, ".sdmagic": b"#### LoaderInfo: systemd-stub 259.9-0ubuntu0.1 ####\0",
+                   ".osrel": b"ID=ubuntu\n", ".cmdline": b"roothash=" + b"ab" * 32 + b" console=ttyS0\0",
+                   ".linux": KERNEL, ".initrd": b"initrd" * 50, ".sbat": b"sbat,1\n"})
 
 
 def expected_rtmr1(disk: bytes, with_kernel=True, uki: bytes = UKI) -> str:
@@ -151,13 +155,14 @@ def disk(tmp_path):
     return path, raw
 
 
-def test_predict_raw_disk(disk):
-    path, raw = disk
+def test_predict_raw_disk(tmp_path):
+    raw = make_disk(make_fat16({"EFI/BOOT/BOOTX64.EFI": UKI_259}))
+    path = tmp_path / "disk.raw"
+    path.write_bytes(raw)
     out = predict.predict_uki(str(path), "c3-standard-4", PLATFORM)
-    assert out["rtmr1"]["value"] == expected_rtmr1(raw)
-    assert out["rtmr1_alternatives"][0]["value"] == expected_rtmr1(raw, with_kernel=False)
-    assert out["rtmr2"]["value"] == "0" * 96
-    assert out["uki"]["systemd_stub"] == "255.4-1ubuntu8"
+    assert out["signable"] is True and "not_signable" not in out
+    assert out["rtmr1"]["value"] == expected_rtmr1(raw, with_kernel=False, uki=UKI_259)
+    assert out["uki"]["systemd_stub"] == "259.9-0ubuntu0.1"
     assert out["uki"]["cmdline"].startswith("roothash=abab")
     # an exact entry for each build, in the platform data's order, then the firmware-following entry
     builds = PLATFORM["machine_types"]["c3-standard-4"]["builds"]
@@ -166,7 +171,33 @@ def test_predict_raw_disk(disk):
     assert out["entries"][2]["rtmr0_template"] == TEMPLATE
     assert out["exact"] == [{"mrtd": b["mrtd"], "rtmr0": b["rtmr0"], "uefi_sha384": b["uefi_sha384"],
                              "captured_at": b["captured_at"]} for b in builds]
-    assert all(e["rtmr1"] == out["rtmr1"]["value"] and e["rtmr3"] is None for e in out["entries"])
+    assert all(e["rtmr1"] == out["rtmr1"]["value"] and e["rtmr2"] == out["rtmr2"]["value"] and e["rtmr3"] is None
+               for e in out["entries"])
+    assert all(e["rtmr2"] != "0" * 96 for e in out["entries"])
+
+
+# systemd-stub 255 measures into the vTPM only: RTMR2 stays all zero, so a command line from a boot
+# entry and the files the stub reads from the ESP reach no TDX register. Never signable: no entries.
+def test_predict_stub_255_not_signable(disk):
+    path, raw = disk
+    out = predict.predict_uki(str(path), "c3-standard-4", PLATFORM)
+    assert out["uki"]["systemd_stub"] == "255.4-1ubuntu8"
+    assert out["signable"] is False and out["not_signable"] == predict.NOT_SIGNABLE_255
+    assert "257 or later" in out["not_signable"] and "boot entry" in out["not_signable"]
+    assert out["rtmr2"]["value"] == "0" * 96 and out["rtmr2"]["signable"] is False
+    assert out["rtmr2_alternatives"] and all(a["signable"] is False for a in out["rtmr2_alternatives"])
+    assert out["entries"] == []
+    # RTMR1 is still modelled (255 hands the kernel to LoadImage), and the builds are still listed.
+    assert out["rtmr1"]["value"] == expected_rtmr1(raw)
+    assert out["rtmr1_alternatives"][0]["value"] == expected_rtmr1(raw, with_kernel=False)
+    assert [b["mrtd"] for b in out["exact"]] == ["dd" * 48, "d1" * 48]
+    # The coverage is 255's own: RTMR2 covers nothing, and what the stub takes beyond the UKI is unmeasured.
+    rtmr2 = next(m for m in out["measured_inputs"] if m["register"] == "RTMR2")
+    assert rtmr2["covers"].startswith("nothing: systemd-stub 255 measures into the vTPM only")
+    assert out["measured_inputs"] == predict.MEASURED_INPUTS_255 and out["not_measured"] == predict.NOT_MEASURED_255
+    unmeasured = " ".join(m["input"] + " " + m["handling"] for m in out["not_measured"])
+    assert "boot entry" in unmeasured and "RTMR2" not in unmeasured
+    assert "never signable" not in json.dumps(out["measured_inputs"])
 
 
 # A prediction is what gets signed; a capture only confirms it.
@@ -222,7 +253,9 @@ def test_predict_stub_257(tmp_path):
                  (b".cmdline", b"roothash=" + b"ab" * 32 + b" console=ttyS0\0"), (b".initrd", b"initrd" * 50),
                  (b".sbat", b"sbat,1\n")])
     assert out["uki"]["systemd_stub"] == "257.13-1~deb13u1"
+    assert out["signable"] is True and "not_signable" not in out
     assert out["rtmr2"]["value"] == want and "257" in out["rtmr2"]["model"]
+    assert out["measured_inputs"] == predict.MEASURED_INPUTS and out["not_measured"] == predict.NOT_MEASURED
     # The all-zero alternative is marked not signable.
     assert out["rtmr2_alternatives"] == [{"model": predict.NOT_SIGNABLE_ZERO, "signable": False, "value": "0" * 96}]
     assert predict.NOT_SIGNABLE_ZERO.startswith("not safe to sign with this template")
@@ -238,14 +271,12 @@ def test_predict_stub_257(tmp_path):
 # event (the UKI's own LoadImage event only); the kernel's event is the alternative. RTMR2 is the
 # same section fold as 257's.
 def test_predict_stub_259_no_kernel_event(tmp_path):
-    uki = make_pe({".text": b"stub" * 100, ".sdmagic": b"#### LoaderInfo: systemd-stub 259.9-0ubuntu0.1 ####\0",
-                   ".osrel": b"ID=ubuntu\n", ".cmdline": b"roothash=" + b"ab" * 32 + b" console=ttyS0\0",
-                   ".linux": KERNEL, ".initrd": b"initrd" * 50, ".sbat": b"sbat,1\n"})
+    uki = UKI_259
     raw = make_disk(make_fat16({"EFI/BOOT/BOOTX64.EFI": uki}))
     path = tmp_path / "d.raw"
     path.write_bytes(raw)
     out = predict.predict_uki(str(path), "c3-standard-4", PLATFORM)
-    assert out["uki"]["systemd_stub"] == "259.9-0ubuntu0.1"
+    assert out["uki"]["systemd_stub"] == "259.9-0ubuntu0.1" and out["signable"] is True
     assert out["rtmr1"]["value"] == expected_rtmr1(raw, with_kernel=False, uki=uki)
     assert len(out["rtmr1"]["events"]) == 6 and not any(".linux" in e["what"] for e in out["rtmr1"]["events"])
     assert "maps its kernel itself" in out["rtmr1"]["model"]

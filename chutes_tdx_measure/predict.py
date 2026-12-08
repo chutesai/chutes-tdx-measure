@@ -22,10 +22,13 @@ and systemd-stub's source:
     VM whose RTMR2 lacks the stub's events is refused. Anything the stub adds beyond the UKI (a
     command line from the boot entry or an addon, credential, sysext or confext files from the
     ESP) adds events.
-  - systemd-stub 255 (Ubuntu 24.04's) measures into the vTPM only: RTMR2 is all zero.
+  - systemd-stub 255 (Ubuntu 24.04's) measures into the vTPM only: RTMR2 stays all zero, so a
+    command line the stub takes from a boot entry or an addon, and the files it packs from the ESP,
+    reach no TDX register. Such a UKI is not signable: the prediction says so (``signable`` false,
+    ``not_signable``) and gives no entries, and ``write`` refuses an all-zero RTMR2.
   - The Linux EFI stub measures the initrd and its command line through TCG2 when a TPM is
     present (GCE's vTPM), so never into RTMR2 there.
-  Other stub versions have no model and are refused.
+  Other stub versions have no model and are refused. Sign only a UKI on systemd-stub 257 or later.
 - **MRTD and RTMR0** come from Chutes' platform data for the machine type: an exact entry for each
   firmware build it lists, and the firmware-following entry with its RTMR0 template.
 
@@ -62,6 +65,11 @@ STUB_MAPS_KERNEL = 258
 NOT_SIGNABLE_ZERO = ("not safe to sign with this template: the stub's own measurements are missing "
                      "(no CC measurement protocol offered to the stub)")
 
+# Why a systemd-stub 255 UKI is never signable.
+NOT_SIGNABLE_255 = ("not signable: systemd-stub 255 measures into the vTPM only, so RTMR2 stays all zero and a "
+                    "command line from a boot entry or an addon, and the credential, sysext or confext files the "
+                    "stub reads from the ESP, reach no TDX register. Rebuild the UKI on systemd-stub 257 or later")
+
 # What each register covers, for the template's layout (a UKI, systemd-stub 257 or later).
 MEASURED_INPUTS = [
     {"register": "MRTD", "covers": "the TD's firmware (GCE's TDVF build)"},
@@ -80,6 +88,11 @@ MEASURED_INPUTS = [
      "TDVF. An all-zero RTMR2 is never signable for this layout"},
     {"register": "RTMR3", "covers": "nothing (no event)"},
 ]
+
+# Under systemd-stub 255, RTMR2 covers nothing.
+MEASURED_INPUTS_255 = [m if m["register"] != "RTMR2" else
+                       {"register": "RTMR2", "covers": "nothing: systemd-stub 255 measures into the vTPM only, so "
+                        "RTMR2 stays all zero"} for m in MEASURED_INPUTS]
 
 # Every boot input no register covers, and what the template does about it.
 NOT_MEASURED = [
@@ -101,6 +114,15 @@ NOT_MEASURED = [
     {"input": "the kernel's own measurements (initrd, command line into PCR 9)",
      "handling": "vTPM only on GCE (TCG2 present); what they cover is already in RTMR1 and RTMR2"},
 ]
+
+# Under systemd-stub 255: what the stub takes beyond the UKI reaches no TDX register.
+NOT_MEASURED_255 = [
+    {"input": "a command line systemd-stub 255 takes from a boot entry (BootNext included) or an addon; the "
+              "credential, sysext or confext files it packs from the ESP",
+     "handling": "none: the stub measures them into the vTPM only. Rebuild the UKI on systemd-stub 257 or later"},
+] + [{**m, "handling": m["handling"].replace(" (and the ESP files are measured into RTMR2 first)", "")
+                                     .replace("; what they cover is already in RTMR1 and RTMR2", "")}
+     for m in NOT_MEASURED]
 
 
 class PredictionError(ValueError):
@@ -326,14 +348,15 @@ def predict_uki(disk_path: str, machine_type: str, platform_data: dict = None) -
         alternative_model = "the UKI only (a stub that does not LoadImage the kernel)"
     sections_value = _replay(stub_events(uki))
     if major >= STUB_CC_MEASURED:
-        rtmr2 = sections_value
-        rtmr2_model = f"systemd-stub {version} measures the UKI's sections into RTMR2"
+        signable, measured, not_measured = True, MEASURED_INPUTS, NOT_MEASURED
+        rtmr2 = {"value": sections_value, "model": f"systemd-stub {version} measures the UKI's sections into RTMR2"}
         rtmr2_alternatives = [{"model": NOT_SIGNABLE_ZERO, "signable": False, "value": ZERO}]
     elif major == 255:
-        rtmr2 = ZERO
-        rtmr2_model = f"systemd-stub {version} measures into the vTPM only: nothing extends RTMR2"
+        signable, measured, not_measured = False, MEASURED_INPUTS_255, NOT_MEASURED_255
+        rtmr2 = {"value": ZERO, "model": f"systemd-stub {version} measures into the vTPM only: nothing extends RTMR2",
+                 "signable": False}
         rtmr2_alternatives = [{"model": "the stub also measures its sections into RTMR2 (not 255's source)",
-                               "value": sections_value}]
+                               "signable": False, "value": sections_value}]
     else:
         raise PredictionError(f"systemd-stub {version}: no RTMR2 model (255, or 257 and later)")
 
@@ -341,6 +364,7 @@ def predict_uki(disk_path: str, machine_type: str, platform_data: dict = None) -
     out = {
         "schema": "chutes.tdx-measure-prediction.v1",
         "layout": "uki",
+        "signable": signable,
         "machine_type": machine_type,
         "image_sha256": disk.sha256,
         "uki": {"authenticode_sha384": uki_authenticode.hex(), "kernel_authenticode_sha384": kernel_authenticode.hex(),
@@ -348,15 +372,18 @@ def predict_uki(disk_path: str, machine_type: str, platform_data: dict = None) -
         "gpt_event_sha384": hashlib.sha384(gpt_event).hexdigest(),
         "rtmr1": {"value": rtmr1, "model": rtmr1_model, "events": _event_records(primary)},
         "rtmr1_alternatives": [{"model": alternative_model, "value": gp.replay_events(alternative, "sha384").lower()}],
-        "rtmr2": {"value": rtmr2, "model": rtmr2_model},
+        "rtmr2": rtmr2,
         "rtmr2_alternatives": rtmr2_alternatives,
         "rtmr3": None,
-        "measured_inputs": MEASURED_INPUTS,
-        "not_measured": NOT_MEASURED,
+        "measured_inputs": measured,
+        "not_measured": not_measured,
         "confirm": "this is a model: confirm it with a capture of a test boot you launch yourself (capture --nonce), "
                    "and sign only values this prediction gives, never a capture's that it does not",
     }
-    out.update(_platform_entries(machine_type, platform_data, rtmr1, rtmr2))
+    out.update(_platform_entries(machine_type, platform_data, rtmr1, rtmr2["value"]))
+    if not signable:
+        out["not_signable"] = NOT_SIGNABLE_255
+        out["entries"] = []  # nothing for write: an all-zero RTMR2 is never signed
     return out
 
 

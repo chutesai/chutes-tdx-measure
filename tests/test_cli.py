@@ -69,6 +69,43 @@ def test_write_refuses_a_bad_entry(tmp_path, capsys):
     assert run(["write", "--image-sha256", "ab" * 32, "--entries", str(entries), "-o", str(tmp_path / "m")], capsys)[0] == 2
 
 
+# An all-zero RTMR2 is never signable, in either entry form: write (and every reader) refuses it.
+@pytest.mark.parametrize("entry", [
+    {"machine_type": "c3-standard-4", "mrtd": "11" * 48, "rtmr0": "22" * 48, "rtmr1": "33" * 48, "rtmr2": "0" * 96,
+     "rtmr3": None},
+    {"machine_type": "c3-standard-4", "mrtd": "gce-endorsed", "rtmr0_template": {"before_cfv": "aa" * 48,
+     "after_cfv": ["bb" * 48]}, "rtmr1": "33" * 48, "rtmr2": "0" * 96, "rtmr3": None},
+], ids=["exact", "firmware-following"])
+def test_write_refuses_an_all_zero_rtmr2(entry, tmp_path, capsys):
+    with pytest.raises(document.DocumentRefused, match="rtmr2 is all zero") as refused:
+        document.write_document("ab" * 32, [entry])
+    assert refused.value.code == "document_invalid"
+    entries = tmp_path / "e.json"
+    entries.write_text(json.dumps([entry]))
+    code, _, err = run(["write", "--image-sha256", "ab" * 32, "--entries", str(entries), "-o", str(tmp_path / "m")], capsys)
+    assert code == 2 and "rtmr2 is all zero" in err and not (tmp_path / "m").exists()
+    entries.write_text(json.dumps([{**entry, "rtmr2": "44" * 48}]))  # the same entry with a measured RTMR2
+    assert run(["write", "--image-sha256", "ab" * 32, "--entries", str(entries), "-o", str(tmp_path / "m")], capsys)[0] == 0
+
+
+# write refuses a prediction marked not signable (a systemd-stub 255 UKI), with its reason, and takes
+# a signable one (systemd-stub 259).
+def test_write_refuses_a_not_signable_prediction(tmp_path, capsys):
+    from test_predict import PLATFORM, UKI, UKI_259, make_disk, make_fat16
+    (tmp_path / "pd.json").write_text(json.dumps(PLATFORM))
+    for name, uki in (("255", UKI), ("259", UKI_259)):
+        (tmp_path / f"{name}.raw").write_bytes(make_disk(make_fat16({"EFI/BOOT/BOOTX64.EFI": uki})))
+        assert run(["predict", "--archive", str(tmp_path / f"{name}.raw"), "--platform-data", str(tmp_path / "pd.json"),
+                    "--machine-type", "c3-standard-4", "-o", str(tmp_path / f"{name}.json")], capsys)[0] == 0
+    code, _, err = run(["write", "--image-sha256", "ab" * 32, "--entries", str(tmp_path / "255.json"),
+                        "-o", str(tmp_path / "m255")], capsys)
+    assert code == 2 and "not signable" in err and "systemd-stub 257 or later" in err
+    assert not (tmp_path / "m255").exists()
+    code, out, _ = run(["write", "--image-sha256", "ab" * 32, "--entries", str(tmp_path / "259.json"),
+                        "-o", str(tmp_path / "m259")], capsys)
+    assert code == 0 and len(document.parse_unsigned((tmp_path / "m259").read_bytes())[0]) == 3
+
+
 @pytest.fixture
 def quote_files(tmp_path, monkeypatch):
     monkeypatch.setattr(verify, "default_verifiers", lambda **kw: verify.Verifiers(

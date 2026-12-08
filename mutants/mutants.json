@@ -118,6 +118,29 @@
    ]
   },
   {
+   "id": "document-zero-rtmr2",
+   "check": "4.2 step 4: an all-zero rtmr2 accepted",
+   "edits": [
+    {
+     "file": "chutes_tdx_measure/document.py",
+     "old": "        if entry[\"rtmr2\"] == ZERO_RTMR:",
+     "new": "        if False:"
+    }
+   ],
+   "test": [
+    "env",
+    "PYTHONPATH=.",
+    "{python}",
+    "-m",
+    "pytest",
+    "-q",
+    "-x",
+    "-p",
+    "no:cacheprovider",
+    "tests"
+   ]
+  },
+  {
    "id": "match-floor-exact-entry",
    "check": "4.2 matching: the floor skipped for an exact entry",
    "edits": [
@@ -721,6 +744,75 @@
    ]
   },
   {
+   "id": "predict-stub-255-signable",
+   "check": "predict: a systemd-stub 255 UKI (all-zero RTMR2) marked signable",
+   "edits": [
+    {
+     "file": "chutes_tdx_measure/predict.py",
+     "old": "        signable, measured, not_measured = False, MEASURED_INPUTS_255, NOT_MEASURED_255",
+     "new": "        signable, measured, not_measured = True, MEASURED_INPUTS_255, NOT_MEASURED_255"
+    }
+   ],
+   "test": [
+    "env",
+    "PYTHONPATH=.",
+    "{python}",
+    "-m",
+    "pytest",
+    "-q",
+    "-x",
+    "-p",
+    "no:cacheprovider",
+    "tests"
+   ]
+  },
+  {
+   "id": "predict-stub-255-entries",
+   "check": "predict: entries for write given for a systemd-stub 255 UKI",
+   "edits": [
+    {
+     "file": "chutes_tdx_measure/predict.py",
+     "old": "        out[\"entries\"] = []  # nothing for write: an all-zero RTMR2 is never signed",
+     "new": "        pass"
+    }
+   ],
+   "test": [
+    "env",
+    "PYTHONPATH=.",
+    "{python}",
+    "-m",
+    "pytest",
+    "-q",
+    "-x",
+    "-p",
+    "no:cacheprovider",
+    "tests"
+   ]
+  },
+  {
+   "id": "predict-stub-255-coverage",
+   "check": "predict: the 257+ coverage text printed for a systemd-stub 255 UKI",
+   "edits": [
+    {
+     "file": "chutes_tdx_measure/predict.py",
+     "old": "False, MEASURED_INPUTS_255, NOT_MEASURED_255",
+     "new": "False, MEASURED_INPUTS, NOT_MEASURED"
+    }
+   ],
+   "test": [
+    "env",
+    "PYTHONPATH=.",
+    "{python}",
+    "-m",
+    "pytest",
+    "-q",
+    "-x",
+    "-p",
+    "no:cacheprovider",
+    "tests"
+   ]
+  },
+  {
    "id": "verify-td-attributes-missing",
    "check": "verify: a verdict without TD attributes accepted",
    "edits": [
@@ -912,6 +1004,29 @@
      "file": "chutes_tdx_measure/cli.py",
      "old": "    if not args.key:\n        raise SystemExit(\"give --key (the measurement key), or --print-message to sign elsewhere\")\n",
      "new": ""
+    }
+   ],
+   "test": [
+    "env",
+    "PYTHONPATH=.",
+    "{python}",
+    "-m",
+    "pytest",
+    "-q",
+    "-x",
+    "-p",
+    "no:cacheprovider",
+    "tests"
+   ]
+  },
+  {
+   "id": "cli-write-not-signable",
+   "check": "write: a predict output marked not signable taken without its reason",
+   "edits": [
+    {
+     "file": "chutes_tdx_measure/cli.py",
+     "old": "    if isinstance(entries, dict) and entries.get(\"signable\") is False:",
+     "new": "    if False:"
     }
    ],
    "test": [
