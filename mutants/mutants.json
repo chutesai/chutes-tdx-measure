@@ -1501,6 +1501,52 @@
     "no:cacheprovider",
     "tests"
    ]
+  },
+  {
+   "id": "platform-host-variant-acpi-only",
+   "check": "platform data: a host variant that moves an event other than the ACPI DATA events accepted",
+   "edits": [
+    {
+     "file": "chutes_tdx_measure/platform.py",
+     "old": "            or not moved or any(i not in acpi for i in moved)):",
+     "new": "            or not moved):"
+    }
+   ],
+   "test": [
+    "env",
+    "PYTHONPATH=.",
+    "{python}",
+    "-m",
+    "pytest",
+    "-q",
+    "-x",
+    "-p",
+    "no:cacheprovider",
+    "tests"
+   ]
+  },
+  {
+   "id": "predict-host-variant-entries",
+   "check": "predict: no firmware-following entry for the platform data's host variants",
+   "edits": [
+    {
+     "file": "chutes_tdx_measure/predict.py",
+     "old": "    for template in [machine[\"rtmr0_template\"]] + [v[\"rtmr0_template\"] for v in variants]:",
+     "new": "    for template in [machine[\"rtmr0_template\"]]:"
+    }
+   ],
+   "test": [
+    "env",
+    "PYTHONPATH=.",
+    "{python}",
+    "-m",
+    "pytest",
+    "-q",
+    "-x",
+    "-p",
+    "no:cacheprovider",
+    "tests"
+   ]
   }
  ]
 }

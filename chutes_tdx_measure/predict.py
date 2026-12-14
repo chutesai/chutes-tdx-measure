@@ -30,7 +30,8 @@ and systemd-stub's source:
     present (GCE's vTPM), so never into RTMR2 there.
   Other stub versions have no model and are refused. Sign only a UKI on systemd-stub 257 or later.
 - **MRTD and RTMR0** come from Chutes' platform data for the machine type: an exact entry for each
-  firmware build it lists, and the firmware-following entry with its RTMR0 template.
+  firmware build it lists, the firmware-following entry with its RTMR0 template, and a
+  firmware-following entry for each host variant it lists (hosts that give the VM other ACPI tables).
 
 Other layouts (shim and GRUB): ``predict --inputs`` with a ``chutes.gcp-prediction-inputs.v1``
 manifest, through the vendored model's own TDX events.
@@ -389,19 +390,23 @@ def predict_uki(disk_path: str, machine_type: str, platform_data: dict = None) -
 
 def _platform_entries(machine_type: str, platform_data, rtmr1: str, rtmr2: str) -> dict:
     """MRTD and RTMR0 from the platform data, and the entries ready for ``write``: an exact entry for
-    each firmware build it lists (in its order), then the firmware-following entry."""
+    each firmware build it lists (in its order), the firmware-following entry, then a
+    firmware-following entry for each host variant (in its order)."""
     if platform_data is None:
-        return {"exact": None, "firmware_following": None, "entries": []}
+        return {"exact": None, "firmware_following": None, "host_variants": None, "entries": []}
     machine = platform_data["machine_types"].get(machine_type)
     if machine is None:
         raise PredictionError(f"the platform data has no {machine_type}")
     exact = [{"mrtd": b["mrtd"], "rtmr0": b["rtmr0"], "uefi_sha384": b["uefi_sha384"], "captured_at": b["captured_at"]}
              for b in machine["builds"]]
+    variants = [{"name": v["name"], "rtmr0_template": v["rtmr0_template"]} for v in machine["host_variants"]]
     entries = [{"machine_type": machine_type, "mrtd": e["mrtd"], "rtmr0": e["rtmr0"], "rtmr1": rtmr1, "rtmr2": rtmr2,
                 "rtmr3": None} for e in exact]
-    entries.append({"machine_type": machine_type, "mrtd": "gce-endorsed", "rtmr0_template": machine["rtmr0_template"],
-                    "rtmr1": rtmr1, "rtmr2": rtmr2, "rtmr3": None})
-    return {"exact": exact, "firmware_following": {"rtmr0_template": machine["rtmr0_template"]}, "entries": entries}
+    for template in [machine["rtmr0_template"]] + [v["rtmr0_template"] for v in variants]:
+        entries.append({"machine_type": machine_type, "mrtd": "gce-endorsed", "rtmr0_template": template,
+                        "rtmr1": rtmr1, "rtmr2": rtmr2, "rtmr3": None})
+    return {"exact": exact, "firmware_following": {"rtmr0_template": machine["rtmr0_template"]},
+            "host_variants": variants, "entries": entries}
 
 
 def predict_inputs(inputs: dict, machine_type: str, platform_data: dict = None, *, secure_boot: bool = False) -> dict:

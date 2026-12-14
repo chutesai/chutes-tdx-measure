@@ -31,6 +31,46 @@
      "uefi_sha384": "3cf4e1feb18c4e7eca34e7e7c2fc15579cdb1c79cc3923214b6cbc3dc3c362b86d465386f33204794ed01aba3b34b3b3"
     }
    ],
+   "host_variants": [
+    {
+     "name": "acpi4",
+     "rtmr0_template": {
+      "after_cfv": [
+       "cfa4e2c606f572627bf06d5669cc2ab1128358d27b45bc63ee9ea56ec109cfafb7194006f847a6a74b5eaed6b73332ec",
+       "a763553c9606770cd3a5e607f8e0c1ef01cdf2555af753fa3a1f6afe43eb7b2a0af4a6f80fd8e4dd10459668f3b011e0",
+       "fd111537e6c0f7ca64fd189ee784cde86214e8495dbc36cd0ccbb5006377d250ab352fe05378bac5a81fa3132c58851e",
+       "0968b4cf1dde5df9983f718588e67eca142ba481ba1e517e97c701e740641027ad891a7e9da539cae4e17df0a9d22322",
+       "4285252d954a0241a9788ee5c54ea6e0f1e0df7ff39c7c1ea81888cfd2d37a4b7888f38a2c0e0b6336df972ed6cbadd9",
+       "394341b7182cd227c5c6b07ef8000cdfd86136c4292b8e576573ad7ed9ae41019f5818b4b971c9effc60e1ad9f1289f0",
+       "dbc2b33fe6f47205c07a491cd3a7d5c57683fca2b84ca0799444b7a19b8bfc10490af2ebb6db667b1ced7e5733770301",
+       "19e811399e9b0b020cd8611e23c7e19ffbecb6986676f14da88cf26007187e3b9174543d84a2a6a0d24c347af87b2265",
+       "104ff0fedd64841a1b563e11659354a461d0dc0f6940be0c6b0a0061e78b276265b16da4b7c0868cc839e57a02d011d3",
+       "7210af19145ec2a8e250a7fe8e9eeeac1301e524daab82366c36be614dc35402a289101e48cad61c45337f2f32c14fdc",
+       "a25333c7aec2e0993034938c7f11893b3c2bcaf67e88c342a3d586f6f7fae2c6a1247a9ed86988080a6d4be497d4fbb6",
+       "23ada07f5261f12f34a0bd8e46760962d6b4d576a416f1fea1c64bc656b1d28eacf7047ae6e967c58fd2a98bfa74c298"
+      ],
+      "before_cfv": "cb90fbecea8c58ec48a1a9507ef71ce38a4692ae58aa77c4073328cfc1fb0e46be2a4dcd0c0849d92403b46fccc33fb6"
+     },
+     "source": {
+      "captures": [
+       {
+        "boots": 6,
+        "date": "2026-12-11",
+        "zone": "us-central1-a"
+       },
+       {
+        "boots": 3,
+        "date": "2026-12-11",
+        "zone": "us-central1-c"
+       }
+      ],
+      "event_log_sha256": "b34847fb1c02d402c114a212de3749b261e4c84a6a463557d33d68db7436b4a2",
+      "image": "ubuntu-2404-noble-amd64-v20260918",
+      "profile": "tdx-c3-standard-4-acpi4",
+      "uefi_sha384": "0ab78da00e5151d57f7c06be9f39c9f3bb6727fc91ff98db84c8436daf89b34b8046cff496954428fea880eecf9af9fa"
+     }
+    }
+   ],
    "rtmr0_template": {
     "after_cfv": [
      "cfa4e2c606f572627bf06d5669cc2ab1128358d27b45bc63ee9ea56ec109cfafb7194006f847a6a74b5eaed6b73332ec",
@@ -80,6 +120,46 @@
      "uefi_sha384": "3cf4e1feb18c4e7eca34e7e7c2fc15579cdb1c79cc3923214b6cbc3dc3c362b86d465386f33204794ed01aba3b34b3b3"
     }
    ],
+   "host_variants": [
+    {
+     "name": "acpi4",
+     "rtmr0_template": {
+      "after_cfv": [
+       "cfa4e2c606f572627bf06d5669cc2ab1128358d27b45bc63ee9ea56ec109cfafb7194006f847a6a74b5eaed6b73332ec",
+       "a763553c9606770cd3a5e607f8e0c1ef01cdf2555af753fa3a1f6afe43eb7b2a0af4a6f80fd8e4dd10459668f3b011e0",
+       "fd111537e6c0f7ca64fd189ee784cde86214e8495dbc36cd0ccbb5006377d250ab352fe05378bac5a81fa3132c58851e",
+       "0968b4cf1dde5df9983f718588e67eca142ba481ba1e517e97c701e740641027ad891a7e9da539cae4e17df0a9d22322",
+       "4285252d954a0241a9788ee5c54ea6e0f1e0df7ff39c7c1ea81888cfd2d37a4b7888f38a2c0e0b6336df972ed6cbadd9",
+       "394341b7182cd227c5c6b07ef8000cdfd86136c4292b8e576573ad7ed9ae41019f5818b4b971c9effc60e1ad9f1289f0",
+       "3dbaf06cd62b3c360fa4c4ad1e331d461217afaa87798c1edaeeb1ae259100a68d1da5d7abf0cfa2289de92a4d73b74b",
+       "8d3e9c6a28e2ddd9216be07a494cd3518ffcba279c343ae22a5c5e88138e16bfd4f31afee37f64fc6832abfea591f9df",
+       "5b9116bfa41d445dfe76ff476dc40f6c1d36b01c54982377bc253e1083d3b88a863c97d5fee17a2c6fa9fc95769cf06d",
+       "7210af19145ec2a8e250a7fe8e9eeeac1301e524daab82366c36be614dc35402a289101e48cad61c45337f2f32c14fdc",
+       "a25333c7aec2e0993034938c7f11893b3c2bcaf67e88c342a3d586f6f7fae2c6a1247a9ed86988080a6d4be497d4fbb6",
+       "23ada07f5261f12f34a0bd8e46760962d6b4d576a416f1fea1c64bc656b1d28eacf7047ae6e967c58fd2a98bfa74c298"
+      ],
+      "before_cfv": "b541342b9a7d75f4089cc95157924828af160fb59efc2ad70336b9678dae96c099275140280215c430b7380c37b6b203"
+     },
+     "source": {
+      "captures": [
+       {
+        "boots": 3,
+        "date": "2026-12-11",
+        "zone": "us-central1-c"
+       },
+       {
+        "boots": 2,
+        "date": "2026-12-12",
+        "zone": "us-central1-a"
+       }
+      ],
+      "event_log_sha256": "22ad91ee0b3c8488b316901c9c398b8737abdbde51362b61a4b94e95c8141e39",
+      "image": "ubuntu-2404-noble-amd64-v20260918",
+      "profile": "tdx-c3-standard-8-acpi4",
+      "uefi_sha384": "0ab78da00e5151d57f7c06be9f39c9f3bb6727fc91ff98db84c8436daf89b34b8046cff496954428fea880eecf9af9fa"
+     }
+    }
+   ],
    "rtmr0_template": {
     "after_cfv": [
      "cfa4e2c606f572627bf06d5669cc2ab1128358d27b45bc63ee9ea56ec109cfafb7194006f847a6a74b5eaed6b73332ec",
@@ -99,12 +179,12 @@
    }
   }
  },
- "schema": "chutes.cvm-platform-data.v2",
+ "schema": "chutes.cvm-platform-data.v3",
  "settings": {
   "disks": 1,
   "integrity_monitoring": true,
   "secure_boot": false,
   "vtpm": true
  },
- "source": "Google Cloud c3 Intel TDX: Chutes' test boots and Google's endorsed TDX firmware binaries"
+ "source": "Google Cloud c3 Intel TDX: Chutes' test boots, captures of Google's stock images and Google's endorsed TDX firmware binaries"
 }

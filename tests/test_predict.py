@@ -11,7 +11,7 @@ import zlib
 
 import pytest
 
-from chutes_tdx_measure import match, predict
+from chutes_tdx_measure import match, platform, predict
 from chutes_tdx_measure.vendor import gcp_prediction as gp
 
 ESP = uuid.UUID("c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
@@ -138,13 +138,25 @@ def expected_rtmr1(disk: bytes, with_kernel=True, uki: bytes = UKI) -> str:
 
 TEMPLATE = {"before_cfv": "aa" * 48, "after_cfv": ["bb" * 48]}
 # Two builds: one a capture measured, one derived from its binary (its RTMR0 the template folded at its CFV).
-PLATFORM = {"schema": "chutes.cvm-platform-data.v2", "source": "test",
+PLATFORM = {"schema": "chutes.cvm-platform-data.v3", "source": "test",
             "settings": {"secure_boot": False, "vtpm": True, "integrity_monitoring": True, "disks": 1},
             "machine_types": {"c3-standard-4": {"rtmr0_template": TEMPLATE, "builds": [
                 {"uefi_sha384": "cc" * 48, "cfv_sha384": "ee" * 48, "mrtd": "dd" * 48, "rtmr0": match.fold(TEMPLATE, "ee" * 48),
                  "captured_at": "2026-11-16T00:00:00Z"},
                 {"uefi_sha384": "c1" * 48, "cfv_sha384": "e1" * 48, "mrtd": "d1" * 48, "rtmr0": match.fold(TEMPLATE, "e1" * 48),
-                 "captured_at": None}]}}}
+                 "captured_at": None}], "host_variants": []}}}
+
+# A template with the separator and three ACPI DATA events, and a host variant with other ACPI tables.
+TEMPLATE_ACPI = {"before_cfv": "aa" * 48, "after_cfv": ["b0" * 48, platform.SEPARATOR_SHA384, "b1" * 48, "b2" * 48,
+                                                       "b3" * 48, "b4" * 48]}
+VARIANT = {"before_cfv": "aa" * 48, "after_cfv": ["b0" * 48, platform.SEPARATOR_SHA384, "c1" * 48, "c2" * 48,
+                                                 "c3" * 48, "b4" * 48]}
+PLATFORM_VARIANT = {**PLATFORM, "machine_types": {"c3-standard-4": {"rtmr0_template": TEMPLATE_ACPI, "builds": [
+    {"uefi_sha384": "cc" * 48, "cfv_sha384": "ee" * 48, "mrtd": "dd" * 48, "rtmr0": match.fold(TEMPLATE_ACPI, "ee" * 48),
+     "captured_at": "2026-11-16T00:00:00Z"}], "host_variants": [
+    {"name": "acpi4", "rtmr0_template": VARIANT,
+     "source": {"captures": [{"date": "2026-12-11", "zone": "us-central1-a", "boots": 2}], "image": "stock-image",
+                "uefi_sha384": "cc" * 48, "event_log_sha256": "ab" * 32, "profile": "tdx-c3-standard-4-acpi4"}}]}}}
 
 
 @pytest.fixture
@@ -174,6 +186,25 @@ def test_predict_raw_disk(tmp_path):
     assert all(e["rtmr1"] == out["rtmr1"]["value"] and e["rtmr2"] == out["rtmr2"]["value"] and e["rtmr3"] is None
                for e in out["entries"])
     assert all(e["rtmr2"] != "0" * 96 for e in out["entries"])
+
+
+# A host variant (hosts that give the VM other ACPI tables) adds one firmware-following entry, after
+# the machine type's own; the other entries and fields are as without it.
+def test_predict_gives_a_firmware_following_entry_for_each_host_variant(tmp_path):
+    assert platform.parse_platform_data(json.dumps(PLATFORM_VARIANT).encode()) == PLATFORM_VARIANT
+    path = tmp_path / "disk.raw"
+    path.write_bytes(make_disk(make_fat16({"EFI/BOOT/BOOTX64.EFI": UKI_259})))
+    out = predict.predict_uki(str(path), "c3-standard-4", PLATFORM_VARIANT)
+    assert [e["mrtd"] for e in out["entries"]] == ["dd" * 48, "gce-endorsed", "gce-endorsed"]
+    assert [e["rtmr0_template"] for e in out["entries"][1:]] == [TEMPLATE_ACPI, VARIANT]
+    assert out["firmware_following"] == {"rtmr0_template": TEMPLATE_ACPI}
+    assert out["host_variants"] == [{"name": "acpi4", "rtmr0_template": VARIANT}]
+    assert all(e["rtmr1"] == out["rtmr1"]["value"] and e["rtmr2"] == out["rtmr2"]["value"] and e["rtmr3"] is None
+               for e in out["entries"])
+    without = predict.predict_uki(str(path), "c3-standard-4", {**PLATFORM_VARIANT, "machine_types": {"c3-standard-4": {
+        **PLATFORM_VARIANT["machine_types"]["c3-standard-4"], "host_variants": []}}})
+    assert without["entries"] == out["entries"][:2] and without["host_variants"] == []
+    assert predict.predict_uki(str(path), "c3-standard-4", None)["host_variants"] is None
 
 
 # systemd-stub 255 measures into the vTPM only: RTMR2 stays all zero, so a command line from a boot

@@ -88,17 +88,18 @@ Google's registry did not answer) or a usage error.
 
 ## Platform data
 
-[`platform-data/gcp-tdx.json`](platform-data/gcp-tdx.json) (`chutes.cvm-platform-data.v2`) holds
+[`platform-data/gcp-tdx.json`](platform-data/gcp-tdx.json) (`chutes.cvm-platform-data.v3`) holds
 the MRTD and RTMR0 of Google Cloud Intel TDX VMs on the machine types below, launched as Chutes
 launches endpoint VMs: Secure Boot off, vTPM and integrity monitoring on, one disk. It has an entry
 for each TDX firmware build Google endorses at or above the firmware floor of Chutes' platform
-entry, on each machine type:
+entry, on each machine type, and each machine type's `acpi4` host variant (see
+[Host variants](#host-variants)):
 
 | Firmware build (`uefi_sha384`) | Endorsed by Google | MRTD | `c3-standard-4` | `c3-standard-8` |
 |---|---|---|---|---|
 | `624ac419…` | 2026-07-31 | `f21e6b48…` | captured 2026-11-29 | captured 2026-11-29 |
 | `abd40f8b…` | 2026-08-28 | `85aefc5d…` | from the binary | from the binary |
-| `0ab78da0…` | 2026-10-02 | `8fd75eca…` | from the binary | from the binary |
+| `0ab78da0…` | 2026-10-02 | `8fd75eca…` | from the binary; `acpi4` hosts captured 2026-12-11 | from the binary; `acpi4` hosts captured 2026-12-11 and 2026-12-12 |
 | `3cf4e1fe…` | 2026-10-16 | `7f1769ec…` | from the binary | from the binary |
 
 Give it to `predict` with the VM's machine type:
@@ -108,8 +109,9 @@ chutes-tdx-measure predict --archive disk.tar.gz --platform-data platform-data/g
     --machine-type c3-standard-8 -o prediction.json
 ```
 
-`predict` gives an exact entry for each build, in the file's order, and the firmware-following
-entry; `write` takes them all. Without `--platform-data`, `predict` gives RTMR1 and RTMR2 only.
+`predict` gives an exact entry for each build, in the file's order, the firmware-following entry,
+and a firmware-following entry for each host variant; `write` takes them all. Without
+`--platform-data`, `predict` gives RTMR1 and RTMR2 only.
 
 The values are Google's firmware measurements for those machine types and settings, not your
 image's: MRTD measures Google's TDX firmware build, and RTMR0 the firmware's configuration, which
@@ -141,13 +143,36 @@ way on the machine type, in your own Google Cloud project, and run `capture`. It
 `rtmr0_template` is the template for a firmware-following entry, and its MRTD and RTMR0 are the
 exact values for the firmware build that VM ran.
 
+### Host variants
+
+Google's hosts do not all give a VM the same ACPI tables. The firmware measures them into RTMR0 as
+three `ACPI DATA` events right after its separator, so on a host with other tables a VM has another
+RTMR0 with the same firmware build and CFV. The tables come from the host and the firmware, not the
+image: captures of different images on such a host measure the same three events. Every host that
+ran build `0ab78da0…` in Chutes' captures gave other tables, named `acpi4`. Each build's RTMR0 in
+`builds` is that of the standard tables.
+
+Each machine type's `host_variants` lists these variants. A variant has:
+
+- `rtmr0_template`: the machine type's template with the three `ACPI DATA` events replaced and no
+  other change (`predict` refuses a file where it differs elsewhere);
+- `source`: the captures it comes from. These are boots of Google's stock image `image` on the
+  variant's hosts (`captures`: date, zone and number of boots), the firmware build they ran
+  (`uefi_sha384`) and their event log's sha256 (`event_log_sha256`). `profile` names the matching
+  profile in [chutes-vm-images](https://github.com/chutesai/chutes-vm-images)
+  (`guest-tools/gcp-platform-profiles`).
+
+`predict` gives a firmware-following entry for each variant, after the other entries, so a document
+written from it accepts a VM on either kind of host, on each build Google endorses at or above
+Chutes' floor. A variant has no exact entries.
+
 ## Commands
 
 | Command | Does |
 |---|---|
 | `key create --out key.pem` | Creates an Ed25519 key (PKCS#8 PEM, mode 0600; never overwrites). Prints the public key to register (`B64` of its 32 bytes) and its fingerprint (SHA-256 of those bytes) to confirm out of band. |
 | `key proof --key key.pem --user-id U --archive-sha256 H` | The registration's proof of possession: `B64` of the Ed25519 signature of `"chutes-tdx-measurement-key-proof-v1" ‖ 0x00 ‖ U ‖ 0x00 ‖ H`. `--print-message` prints the message instead, for an HSM to sign. |
-| `predict --archive disk.tar.gz --platform-data PD --machine-type T` | RTMR1 and RTMR2 from the archive, MRTD and RTMR0 from the platform data, and the entries ready for `write`: an exact entry for each firmware build the platform data lists and the firmware-following entry. `measured_inputs` lists what each register covers; `not_measured` lists every boot input no register covers and how the image template handles it. |
+| `predict --archive disk.tar.gz --platform-data PD --machine-type T` | RTMR1 and RTMR2 from the archive, MRTD and RTMR0 from the platform data, and the entries ready for `write`: an exact entry for each firmware build the platform data lists, the firmware-following entry and one for each host variant. `measured_inputs` lists what each register covers; `not_measured` lists every boot input no register covers and how the image template handles it. |
 | `predict --inputs MANIFEST --platform-data PD --machine-type T` | The same for shim and GRUB layouts, from a `chutes.gcp-prediction-inputs.v1` manifest. |
 | `capture --quote Q --ccel C --nonce N`, or `capture --serial-line FILE --nonce N` | A test boot's registers and the RTMR0 template its event log implies. The quote is verified with Intel DCAP against Intel's own collateral service, its REPORTDATA must carry the nonce, and the CCEL must replay to RTMR0 to RTMR3. `--unverified` skips the quote verification and the nonce (no network) and says so in its output. |
 | `write --image-sha256 H --entries E -o m.json` | The document, written as `json.dumps(indent=2)` and a newline. `E` is a JSON list of entries or a `predict` output. Any bytes that verify are valid; these are the bytes you sign. It refuses a `predict` output marked not signable and an entry whose RTMR2 is all zero. |
